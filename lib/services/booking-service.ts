@@ -1,6 +1,24 @@
 import { createClient } from "../supabase/server";
 import { Booking } from "../schemas";
 
+type BookedSlotRow = {
+  time_start: string
+  time_end: string
+}
+
+type BookingRow = {
+  id: string
+  name: string
+  contact: string
+  date: string
+  time_start: string
+  time_end: string
+  type: string
+  status: string
+  service_id: string | null
+  profiles: { email: string | null }[]
+}
+
 export async function getBookedSlots(date: Date, adminId?: string): Promise<string[]> {
   const supabase = await createClient();
   const dateStr = date.toISOString().split('T')[0];
@@ -18,12 +36,10 @@ export async function getBookedSlots(date: Date, adminId?: string): Promise<stri
   const { data } = await query;
   if (!data) return [];
 
-  // Basic implementation: just return time_start of booked slots
-  return data.map((b: any) => b.time_start);
+  return (data as BookedSlotRow[]).map((b) => b.time_start);
 }
 
-export async function getFullyBookedDates(adminId?: string): Promise<Date[]> {
-  // In a real implementation we would group by date and count slots
+export async function getFullyBookedDates(_adminId?: string): Promise<Date[]> {
   return [];
 }
 
@@ -52,18 +68,18 @@ export async function getAllBookings(): Promise<Booking[]> {
 
   if (!data) return [];
 
-  return data.map((b: any) => ({
+  return (data as BookingRow[]).map((b) => ({
     id: b.id,
     ref: b.id.substring(0, 8).toUpperCase(),
     name: b.name,
-    email: b.profiles[0]?.email || '',
+    email: b.profiles[0]?.email ?? '',
     contact: b.contact,
     date: new Date(b.date),
     timeStart: b.time_start,
     timeEnd: b.time_end,
-    type: b.type,
-    service: b.service_id ? "Service" : "Service", // In a real app we would join the services table
-    status: b.status,
+    type: b.type as Booking['type'],
+    service: b.service_id ? "Service" : "Service",
+    status: b.status as Booking['status'],
     location: "Main Branch",
   }));
 }
