@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { BookingCalendar } from "@/components/booking-calendar"
 import { BookingSteps } from "@/components/booking-steps"
 import { ServiceSelector } from "@/components/service-selector"
@@ -27,13 +28,6 @@ import {
   IconUser,
   IconUserExclamation,
 } from "@tabler/icons-react"
-
-type BookingData = {
-  date: Date | undefined
-  startTime: string | null
-  endTime: string | null
-  bookingType: "Appointment" | "Reservation"
-}
 
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
@@ -141,22 +135,45 @@ export default function BookNowPage() {
     if (valid) setStep(3)
   }
 
-  const onSubmit = (data: BookingFormData) => {
+  const [submitting, setSubmitting] = React.useState(false)
+
+  const onSubmit = async (data: BookingFormData) => {
     if (!profile) return
-    const params = new URLSearchParams({
-      ref: `BNG-${crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()}`,
-      issuedAt: new Date().toISOString(),
-      date: data.date.toISOString(),
-      startTime: data.startTime,
-      endTime: data.endTime,
-      ...(duration ? { duration } : {}),
-      bookingType: data.bookingType,
-      ...(selectedServiceLabel ? { service: selectedServiceLabel } : {}),
-      name: data.fullName,
-      email: data.email,
-      phone: data.phone,
-    })
-    router.push(`/${slug}/my-booking?${params.toString()}`)
+    setSubmitting(true)
+    try {
+      const dateStr = data.date instanceof Date
+        ? data.date.toISOString().split('T')[0]
+        : String(data.date)
+
+      const res = await fetch(`/api/bookings?slug=${slug}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date: dateStr,
+          startTime: data.startTime,
+          endTime: data.endTime,
+          bookingType: data.bookingType,
+          service: data.service,
+          fullName: data.fullName,
+          email: data.email,
+          phone: data.phone,
+        }),
+      })
+
+      const result = await res.json()
+
+      if (!res.ok) {
+        toast.error(result.error ?? 'Failed to create booking')
+        return
+      }
+
+      toast.success('Booking confirmed!')
+      router.push(`/${slug}/my-booking/${result.booking.id}`)
+    } catch {
+      toast.error('Something went wrong. Please try again.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const handleReset = () => {
@@ -387,9 +404,13 @@ export default function BookNowPage() {
               </Button>
             )}
             {step === 3 && (
-              <Button className="gap-2 bg-[#3A79C3] hover:bg-[#3164a8]" onClick={form.handleSubmit(onSubmit)}>
-                Confirm Booking
-                <IconArrowRight className="size-4" />
+              <Button
+                className="gap-2 bg-[#3A79C3] hover:bg-[#3164a8]"
+                onClick={form.handleSubmit(onSubmit)}
+                disabled={submitting}
+              >
+                {submitting ? "Booking..." : "Confirm Booking"}
+                {!submitting && <IconArrowRight className="size-4" />}
               </Button>
             )}
           </div>

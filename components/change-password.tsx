@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -39,8 +40,34 @@ export const ChangePassword = () => {
     },
   })
 
-  const onSubmit = (values: FormValues) => {
-    console.log(values)
+  const [loading, setLoading] = useState(false)
+
+  const onSubmit = async (values: FormValues) => {
+    setLoading(true)
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          currentPassword: values.currentPassword,
+          newPassword: values.newPassword,
+        }),
+      })
+
+      const result = await res.json()
+
+      if (!res.ok) {
+        throw new Error(result.error ?? 'Failed to update password')
+      }
+
+      form.reset()
+    } catch (err) {
+      if (err instanceof Error) {
+        form.setError('root', { message: err.message })
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -99,22 +126,27 @@ export const ChangePassword = () => {
               )}
             />
           </CardContent>
+          {form.formState.errors.root && (
+            <div className="rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-600 mb-2">
+              {form.formState.errors.root.message}
+            </div>
+          )}
           <CardFooter className="flex justify-end gap-2 pt-4">
             <Button
               type="button"
               variant="ghost"
               onClick={() => form.reset()}
-              disabled={!form.formState.isDirty}
+              disabled={!form.formState.isDirty || loading}
               className={!form.formState.isDirty ? "pointer-events-none opacity-0" : ""}
             >
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={!form.formState.isDirty}
-              className={!form.formState.isDirty ? "pointer-events-none opacity-0" : ""}
+              disabled={!form.formState.isDirty || loading}
+              className={(!form.formState.isDirty ? "pointer-events-none opacity-0 " : "") + "bg-[#3A79C3] hover:bg-[#3164a8]"}
             >
-              Update Password
+              {loading ? "Updating..." : "Update Password"}
             </Button>
           </CardFooter>
         </form>
